@@ -192,6 +192,9 @@
         : BIM.FURNITURE_CATALOG.find(f => f.id === catalogIdOrDef);
       if (!def) return null;
       const floor = this.getFloor();
+      const w = def.w || 1.0;
+      const d = def.d || 1.0;
+      const h = def.h || 1.0;
       const item = {
         id: uid('fu'),
         catalogId: def.id,
@@ -201,15 +204,64 @@
         x: round3(x),
         z: round3(z),
         rot: 0,
-        w: def.w || 1.0,
-        d: def.d || 1.0,
-        h: def.h || 1.0,
+        w,
+        d,
+        h,
+        baseW: w,
+        baseD: d,
+        baseH: h,
+        lockAspect: true,
         color: def.color || '#94a3b8'
       };
       floor.furniture.push(item);
       this.selected = { type: 'furniture', id: item.id };
       this.commit('addFurniture');
       return item;
+    },
+
+    getFurnitureBaseSize(fu) {
+      if (fu.baseW && fu.baseD && fu.baseH) {
+        return { w: fu.baseW, d: fu.baseD, h: fu.baseH };
+      }
+      const def = BIM.FURNITURE_CATALOG.find(f => f.id === fu.catalogId)
+        || (BIM.GLB_DIRECT_CATALOG && BIM.GLB_DIRECT_CATALOG.find(f => f.id === fu.catalogId));
+      const base = {
+        w: (def && def.w) || fu.w || 1.0,
+        d: (def && def.d) || fu.d || 1.0,
+        h: (def && def.h) || fu.h || 1.0
+      };
+      fu.baseW = base.w;
+      fu.baseD = base.d;
+      fu.baseH = base.h;
+      return base;
+    },
+
+    getFurnitureScalePct(fu) {
+      const base = this.getFurnitureBaseSize(fu);
+      const avg = ((fu.w / base.w) + (fu.d / base.d) + (fu.h / base.h)) / 3;
+      return Math.round(avg * 100);
+    },
+
+    scaleFurnitureUniform(fu, pct) {
+      const base = this.getFurnitureBaseSize(fu);
+      const factor = Math.max(0.1, Math.min(5, (Number(pct) || 100) / 100));
+      fu.w = round3(Math.max(0.1, base.w * factor));
+      fu.d = round3(Math.max(0.1, base.d * factor));
+      fu.h = round3(Math.max(0.02, base.h * factor));
+    },
+
+    resizeFurnitureAxis(fu, axis, newVal) {
+      const minVal = axis === 'h' ? 0.02 : 0.1;
+      const clamped = Math.max(minVal, Math.min(20, Number(newVal) || fu[axis]));
+      if (fu.lockAspect !== false) {
+        const prev = fu[axis] || 1;
+        const ratio = clamped / prev;
+        fu.w = round3(Math.max(0.1, fu.w * ratio));
+        fu.d = round3(Math.max(0.1, fu.d * ratio));
+        fu.h = round3(Math.max(0.02, fu.h * ratio));
+      } else {
+        fu[axis] = round3(clamped);
+      }
     },
 
     duplicateSelected() {

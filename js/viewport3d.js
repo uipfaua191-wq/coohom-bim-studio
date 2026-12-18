@@ -712,6 +712,9 @@
           );
           shadowPlane.rotation.x = -Math.PI / 2;
           shadowPlane.position.y = 0.003;
+          shadowPlane.userData.origW = fu.w;
+          shadowPlane.userData.origD = fu.d;
+          mesh.userData.shadowPlane = shadowPlane;
           mesh.add(shadowPlane);
         }
 
@@ -777,14 +780,45 @@
         box.getCenter(center);
 
         // Normalize to meters if model is exported in cm/mm or tiny units
-        let scale = 1;
+        let normScale = 1;
         const maxDim = Math.max(size.x, size.y, size.z);
-        if (maxDim > 150) scale = 0.001;
-        else if (maxDim > 15) scale = 0.01;
-        else if (maxDim > 0 && maxDim < 0.12) scale = 0.8 / maxDim;
+        if (maxDim > 150) normScale = 0.001;
+        else if (maxDim > 15) normScale = 0.01;
+        else if (maxDim > 0 && maxDim < 0.12) normScale = 0.8 / maxDim;
 
-        clone.scale.setScalar(scale);
-        clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+        const realW = Math.max(0.1, Math.round(size.x * normScale * 100) / 100);
+        const realD = Math.max(0.1, Math.round(size.z * normScale * 100) / 100);
+        const realH = Math.max(0.05, Math.round(size.y * normScale * 100) / 100);
+
+        // Sync real bounding dimensions back to 2D footprint on first load if still default 1x1x1
+        if (!fu._dimsSynced && Math.abs(fu.w - 1.0) < 0.01 && Math.abs(fu.d - 1.0) < 0.01 && Math.abs(fu.h - 1.0) < 0.01) {
+          fu.w = realW;
+          fu.d = realD;
+          fu.h = realH;
+          fu.baseW = realW;
+          fu.baseD = realD;
+          fu.baseH = realH;
+          fu._dimsSynced = true;
+          BIM.Canvas2D.render();
+          if (BIM.UI) {
+            BIM.UI.renderOutliner();
+            if (BIM.State.selected && BIM.State.selected.type === 'furniture' && BIM.State.selected.id === fu.id) {
+              BIM.UI.renderInspector();
+            }
+          }
+        } else if (!fu.baseW || !fu.baseD || !fu.baseH) {
+          fu.baseW = realW;
+          fu.baseD = realD;
+          fu.baseH = realH;
+        }
+
+        // Scale external GLB/GLTF mesh to match user-configured (fu.w, fu.h, fu.d)
+        const sx = size.x > 0.0001 ? fu.w / size.x : normScale;
+        const sy = size.y > 0.0001 ? fu.h / size.y : normScale;
+        const sz = size.z > 0.0001 ? fu.d / size.z : normScale;
+
+        clone.scale.set(sx, sy, sz);
+        clone.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
         clone.traverse(ch => {
           if (ch.isMesh) {
             ch.castShadow = true;
@@ -794,17 +828,12 @@
 
         targetGroup.remove(previewMesh);
         targetGroup.add(clone);
+        if (targetGroup.userData.shadowPlane && targetGroup.userData.shadowPlane.userData.origW) {
+          const sp = targetGroup.userData.shadowPlane;
+          sp.scale.set(fu.w / sp.userData.origW, fu.d / sp.userData.origD, 1);
+        }
         if (targetGroup.userData.selectionBox) {
           targetGroup.userData.selectionBox.update();
-        }
-
-        // Sync real bounding dimensions back to 2D footprint if still default 1x1x1
-        const realW = Math.max(0.25, Math.round(size.x * scale * 100) / 100);
-        const realD = Math.max(0.25, Math.round(size.z * scale * 100) / 100);
-        const realH = Math.max(0.25, Math.round(size.y * scale * 100) / 100);
-        if (Math.abs(fu.w - 1.0) < 0.01 && Math.abs(fu.d - 1.0) < 0.01 && (Math.abs(realW - 1.0) > 0.05 || Math.abs(realD - 1.0) > 0.05)) {
-          fu.w = realW; fu.d = realD; fu.h = realH;
-          BIM.Canvas2D.render();
         }
       };
 

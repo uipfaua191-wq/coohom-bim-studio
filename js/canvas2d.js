@@ -18,9 +18,10 @@
     wallChainStart: null,
     measureStart: null,
     measureEnd: null,
-    dragMode: null, // 'furniture' | 'wall_p1' | 'wall_p2' | 'opening' | 'rotate_furniture'
+    dragMode: null, // 'furniture' | 'wall_p1' | 'wall_p2' | 'opening' | 'rotate_furniture' | 'resize_furniture'
     dragTarget: null,
     dragOffset: { x: 0, y: 0 },
+    resizeState: null,
     hoverOpeningPreview: null,
     snapEndpoint: null,
 
@@ -145,7 +146,7 @@
     hitTest(wx, wy) {
       const floor = BIM.State.getFloor();
 
-      // 0. Check selected furniture rotation handle
+      // 0. Check selected furniture rotation & resize handles
       if (BIM.State.selected && BIM.State.selected.type === 'furniture') {
         const fu = floor.furniture.find(f => f.id === BIM.State.selected.id);
         if (fu) {
@@ -155,6 +156,21 @@
           const hy = fu.z - Math.cos(rad) * handleDist;
           if (Math.hypot(wx - hx, wy - hy) < 14 / this.scale) {
             return { type: 'rotate_furniture', id: fu.id, item: fu };
+          }
+
+          const invRad = -rad;
+          const dx = wx - fu.x;
+          const dy = wy - fu.z;
+          const lx = dx * Math.cos(invRad) - dy * Math.sin(invRad);
+          const ly = dx * Math.sin(invRad) + dy * Math.cos(invRad);
+          const pad = 4 / this.scale;
+          const hitR = 10 / this.scale;
+          for (const h of FURNITURE_HANDLES) {
+            const hlx = h.sx * (fu.w / 2 + pad);
+            const hly = h.sy * (fu.d / 2 + pad);
+            if (Math.hypot(lx - hlx, ly - hly) < hitR) {
+              return { type: 'resize_furniture', id: fu.id, item: fu, handle: h };
+            }
           }
         }
       }
@@ -294,6 +310,19 @@
           if (hit.type === 'rotate_furniture') {
             this.dragMode = 'rotate_furniture';
             this.dragTarget = hit.item;
+          } else if (hit.type === 'resize_furniture') {
+            const fu = hit.item;
+            this.dragMode = 'resize_furniture';
+            this.dragTarget = fu;
+            this.resizeState = {
+              handle: hit.handle,
+              x0: fu.x,
+              z0: fu.z,
+              w0: fu.w,
+              d0: fu.d,
+              h0: fu.h,
+              rot: fu.rot || 0
+            };
           } else if (hit.type === 'wall_p1' || hit.type === 'wall_p2') {
             this.dragMode = hit.type;
             this.dragTarget = hit.item;
@@ -357,6 +386,65 @@
           return;
         }
 
+        if (this.dragMode === 'resize_furniture' && this.dragTarget && this.resizeState) {
+          const fu = this.dragTarget;
+          const rs = this.resizeState;
+          const invRad = -rs.rot * Math.PI / 180;
+          const dx = rawWorld.x - rs.x0;
+          const dy = rawWorld.y - rs.z0;
+          const plx = dx * Math.cos(invRad) - dy * Math.sin(invRad);
+          const ply = dx * Math.sin(invRad) + dy * Math.cos(invRad);
+          const { sx, sy } = rs.handle;
+          const roundDim = v => BIM.State.snapEnabled ? Math.round(v * 20) / 20 : Math.round(v * 100) / 100;
+
+          let nw = rs.w0;
+          let nd = rs.d0;
+          let nh = rs.h0;
+          if (sx !== 0) nw = Math.max(0.15, Math.min(20, sx * plx + rs.w0 / 2));
+          if (sy !== 0) nd = Math.max(0.15, Math.min(20, sy * ply + rs.d0 / 2));
+
+          const lockAspect = (fu.lockAspect !== false) || e.shiftKey;
+          if (lockAspect) {
+            let ratio;
+            if (sx !== 0 && sy !== 0) {
+              ratio = Math.max(nw / rs.w0, nd / rs.d0);
+            } else if (sx !== 0) {
+              ratio = nw / rs.w0;
+            } else {
+              ratio = nd / rs.d0;
+            }
+            const minRatio = Math.max(0.15 / rs.w0, 0.15 / rs.d0, 0.02 / rs.h0);
+            const clampedRatio = Math.max(minRatio, Math.min(10, ratio));
+            if (sx !== 0) {
+              nw = Math.max(0.15, roundDim(rs.w0 * clampedRatio));
+              const s = nw / rs.w0;
+              nd = Math.max(0.15, Math.round(rs.d0 * s * 1000) / 1000);
+              nh = Math.max(0.02, Math.round(rs.h0 * s * 1000) / 1000);
+            } else {
+              nd = Math.max(0.15, roundDim(rs.d0 * clampedRatio));
+              const s = nd / rs.d0;
+              nw = Math.max(0.15, Math.round(rs.w0 * s * 1000) / 1000);
+              nh = Math.max(0.02, Math.round(rs.h0 * s * 1000) / 1000);
+            }
+          } else {
+            if (sx !== 0) nw = Math.max(0.15, roundDim(nw));
+            if (sy !== 0) nd = Math.max(0.15, roundDim(nd));
+          }
+
+          const localShiftX = sx !== 0 ? sx * (nw - rs.w0) / 2 : 0;
+          const localShiftY = sy !== 0 ? sy * (nd - rs.d0) / 2 : 0;
+          const fwdRad = rs.rot * Math.PI / 180;
+          fu.x = Math.round((rs.x0 + localShiftX * Math.cos(fwdRad) - localShiftY * Math.sin(fwdRad)) * 1000) / 1000;
+          fu.z = Math.round((rs.z0 + localShiftX * Math.sin(fwdRad) + localShiftY * Math.cos(fwdRad)) * 1000) / 1000;
+          fu.w = nw;
+          fu.d = nd;
+          fu.h = nh;
+
+          BIM.State.emit('live_transform');
+          this.render();
+          return;
+        }
+
         if ((this.dragMode === 'wall_p1' || this.dragMode === 'wall_p2') && this.dragTarget) {
           const pt = this.snapPoint(rawWorld.x, rawWorld.y);
           if (this.dragMode === 'wall_p1') {
@@ -385,6 +473,17 @@
           this.render();
         } else if (BIM.State.tool === 'wall' || BIM.State.tool === 'place_furniture' || (BIM.State.tool === 'measure' && this.measureStart && !this.measureEnd)) {
           this.render();
+        } else if (!this.dragMode && BIM.State.tool === 'select' && sx >= 0 && sx <= rect.width && sy >= 0 && sy <= rect.height) {
+          const hover = this.hitTest(rawWorld.x, rawWorld.y);
+          if (hover && hover.type === 'resize_furniture') {
+            c.style.cursor = getRotatedResizeCursor(hover.handle.angle, hover.item.rot || 0);
+          } else if (hover && hover.type === 'rotate_furniture') {
+            c.style.cursor = 'grab';
+          } else if (hover) {
+            c.style.cursor = 'move';
+          } else {
+            c.style.cursor = 'default';
+          }
         }
       });
 
@@ -394,9 +493,11 @@
           c.style.cursor = BIM.State.tool === 'select' ? 'default' : 'crosshair';
         }
         if (this.dragMode) {
+          const mode = this.dragMode;
           this.dragMode = null;
           this.dragTarget = null;
-          BIM.State.commit('drag_end');
+          this.resizeState = null;
+          BIM.State.commit(mode === 'resize_furniture' ? 'fu_resize' : 'drag_end');
         }
       });
 
@@ -813,17 +914,19 @@
         ctx.fillText(shortName, 0, 0);
       }
 
-      // Selection bounding box & rotation handle
+      // Selection bounding box, resize handles & rotation handle
       if (isSelected) {
+        const hw = pw / 2 + 4;
+        const hd = pd / 2 + 4;
         ctx.strokeStyle = '#2d7aff';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
-        ctx.strokeRect(-pw / 2 - 4, -pd / 2 - 4, pw + 8, pd + 8);
+        ctx.strokeRect(-hw, -hd, pw + 8, pd + 8);
         ctx.setLineDash([]);
 
         const handleY = -pd / 2 - 0.38 * this.scale;
         ctx.beginPath();
-        ctx.moveTo(0, -pd / 2 - 4);
+        ctx.moveTo(0, -hd);
         ctx.lineTo(0, handleY);
         ctx.stroke();
 
@@ -835,11 +938,45 @@
         ctx.beginPath();
         ctx.arc(0, handleY, 2.5, 0, Math.PI * 2);
         ctx.fill();
+
+        // 8 resize handles (corners & edge midpoints)
+        FURNITURE_HANDLES.forEach(h => {
+          const hx = h.sx * hw;
+          const hy = h.sy * hd;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#2d7aff';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(hx - 4, hy - 4, 8, 8);
+          ctx.strokeRect(hx - 4, hy - 4, 8, 8);
+        });
       }
 
       ctx.restore();
+
+      if (isSelected && this.dragMode === 'resize_furniture' && this.dragTarget === fu) {
+        drawBadge(ctx, sp.x, sp.y + pd / 2 + 24, `${fu.w.toFixed(2)} × ${fu.d.toFixed(2)} × ${fu.h.toFixed(2)} ม.`, '#1e40af');
+      }
     }
   };
+
+  const FURNITURE_HANDLES = [
+    { id: 'nw', sx: -1, sy: -1, angle: 135 },
+    { id: 'n',  sx:  0, sy: -1, angle: 90  },
+    { id: 'ne', sx:  1, sy: -1, angle: 45  },
+    { id: 'e',  sx:  1, sy:  0, angle: 0   },
+    { id: 'se', sx:  1, sy:  1, angle: 135 },
+    { id: 's',  sx:  0, sy:  1, angle: 90  },
+    { id: 'sw', sx: -1, sy:  1, angle: 45  },
+    { id: 'w',  sx: -1, sy:  0, angle: 0   }
+  ];
+
+  function getRotatedResizeCursor(baseAngle, rotDeg) {
+    const a = (((baseAngle - rotDeg) % 180) + 180) % 180;
+    if (a < 22.5 || a >= 157.5) return 'ew-resize';
+    if (a < 67.5) return 'nesw-resize';
+    if (a < 112.5) return 'ns-resize';
+    return 'nwse-resize';
+  }
 
   function drawBadge(ctx, x, y, text, bg) {
     ctx.save();

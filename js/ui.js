@@ -673,19 +673,36 @@
       } else if (sel.type === 'furniture') {
         const fu = floor.furniture.find(x => x.id === sel.id);
         if (!fu) return;
+        const scalePct = BIM.State.getFurnitureScalePct(fu);
+        const lockAspect = fu.lockAspect !== false;
         title.textContent = fu.name;
         body.innerHTML = `
+          <div class="prop-scale-box">
+            <div class="prop-scale-head">
+              <span>ปรับขนาดโมเดล (%)</span>
+              <div class="prop-scale-right">
+                <input id="prop-fu-scale-num" type="number" min="10" max="500" step="5" value="${scalePct}" />
+                <span class="unit">%</span>
+                <button id="btn-fu-reset-size" class="btn-chip" title="รีเซ็ตกลับขนาดเดิม 100%">100%</button>
+              </div>
+            </div>
+            <input id="prop-fu-scale-range" class="prop-range" type="range" min="20" max="300" step="5" value="${Math.min(300, Math.max(20, scalePct))}" />
+            <label class="prop-lock-check">
+              <input id="prop-fu-lock-aspect" type="checkbox" ${lockAspect ? 'checked' : ''} />
+              <span>ล็อกสัดส่วน (Lock Aspect Ratio)</span>
+            </label>
+          </div>
+          <div class="prop-grid-2">
+            <div class="prop-field"><span>กว้าง (ม.)</span><input id="prop-fu-w" type="number" step="0.05" min="0.1" max="20" value="${fu.w.toFixed(2)}" /></div>
+            <div class="prop-field"><span>ลึก (ม.)</span><input id="prop-fu-d" type="number" step="0.05" min="0.1" max="20" value="${fu.d.toFixed(2)}" /></div>
+          </div>
+          <div class="prop-grid-2">
+            <div class="prop-field"><span>สูง (ม.)</span><input id="prop-fu-h" type="number" step="0.05" min="0.02" max="20" value="${fu.h.toFixed(2)}" /></div>
+            <div class="prop-field"><span>มุมหมุน (องศา)</span><input id="prop-fu-rot" type="number" step="15" value="${Math.round(fu.rot || 0)}" /></div>
+          </div>
           <div class="prop-grid-2">
             <div class="prop-field"><span>ตำแหน่ง X (ม.)</span><input id="prop-fu-x" type="number" step="0.1" value="${fu.x.toFixed(2)}" /></div>
             <div class="prop-field"><span>ตำแหน่ง Y (ม.)</span><input id="prop-fu-z" type="number" step="0.1" value="${fu.z.toFixed(2)}" /></div>
-          </div>
-          <div class="prop-grid-2">
-            <div class="prop-field"><span>กว้าง (ม.)</span><input id="prop-fu-w" type="number" step="0.05" min="0.2" value="${fu.w.toFixed(2)}" /></div>
-            <div class="prop-field"><span>ลึก (ม.)</span><input id="prop-fu-d" type="number" step="0.05" min="0.2" value="${fu.d.toFixed(2)}" /></div>
-          </div>
-          <div class="prop-grid-2">
-            <div class="prop-field"><span>สูง (ม.)</span><input id="prop-fu-h" type="number" step="0.05" min="0.02" value="${fu.h.toFixed(2)}" /></div>
-            <div class="prop-field"><span>มุมหมุน (องศา)</span><input id="prop-fu-rot" type="number" step="15" value="${Math.round(fu.rot || 0)}" /></div>
           </div>
           <div class="prop-field"><span>สีวัสดุ</span><input id="prop-fu-color" type="color" value="${fu.color || '#6b7280'}" style="height:30px;padding:2px;" /></div>
           <div class="prop-actions">
@@ -694,11 +711,41 @@
             <button id="btn-del-sel" class="btn-danger-outline">ลบ</button>
           </div>
         `;
+        const wEl = document.getElementById('prop-fu-w');
+        const dEl = document.getElementById('prop-fu-d');
+        const hEl = document.getElementById('prop-fu-h');
+        const scaleNumEl = document.getElementById('prop-fu-scale-num');
+        const scaleRangeEl = document.getElementById('prop-fu-scale-range');
+
+        scaleRangeEl.addEventListener('input', e => {
+          const pct = Number(e.target.value) || 100;
+          BIM.State.scaleFurnitureUniform(fu, pct);
+          scaleNumEl.value = Math.round(pct);
+          wEl.value = fu.w.toFixed(2);
+          dEl.value = fu.d.toFixed(2);
+          hEl.value = fu.h.toFixed(2);
+          BIM.Canvas2D.render();
+          BIM.Viewport3D.rebuild();
+        });
+        scaleRangeEl.addEventListener('change', () => BIM.State.commit('fu_scale'));
+        scaleNumEl.addEventListener('change', e => {
+          BIM.State.scaleFurnitureUniform(fu, e.target.value);
+          BIM.State.commit('fu_scale');
+        });
+        document.getElementById('btn-fu-reset-size').addEventListener('click', () => {
+          BIM.State.scaleFurnitureUniform(fu, 100);
+          BIM.State.commit('fu_scale_reset');
+        });
+        document.getElementById('prop-fu-lock-aspect').addEventListener('change', e => {
+          fu.lockAspect = e.target.checked;
+          BIM.State.commit('fu_lock');
+        });
+
+        wEl.addEventListener('change', e => { BIM.State.resizeFurnitureAxis(fu, 'w', e.target.value); BIM.State.commit('fu_w'); });
+        dEl.addEventListener('change', e => { BIM.State.resizeFurnitureAxis(fu, 'd', e.target.value); BIM.State.commit('fu_d'); });
+        hEl.addEventListener('change', e => { BIM.State.resizeFurnitureAxis(fu, 'h', e.target.value); BIM.State.commit('fu_h'); });
         document.getElementById('prop-fu-x').addEventListener('change', e => { fu.x = Number(e.target.value) || 0; BIM.State.commit('fu_x'); });
         document.getElementById('prop-fu-z').addEventListener('change', e => { fu.z = Number(e.target.value) || 0; BIM.State.commit('fu_z'); });
-        document.getElementById('prop-fu-w').addEventListener('change', e => { fu.w = Math.max(0.2, Number(e.target.value) || fu.w); BIM.State.commit('fu_w'); });
-        document.getElementById('prop-fu-d').addEventListener('change', e => { fu.d = Math.max(0.2, Number(e.target.value) || fu.d); BIM.State.commit('fu_d'); });
-        document.getElementById('prop-fu-h').addEventListener('change', e => { fu.h = Math.max(0.02, Number(e.target.value) || fu.h); BIM.State.commit('fu_h'); });
         document.getElementById('prop-fu-rot').addEventListener('change', e => { fu.rot = Number(e.target.value) || 0; BIM.State.commit('fu_rot'); });
         document.getElementById('prop-fu-color').addEventListener('input', e => { fu.color = e.target.value; BIM.Viewport3D.rebuild(); BIM.Canvas2D.render(); });
         document.getElementById('prop-fu-color').addEventListener('change', () => BIM.State.commit('fu_color'));
