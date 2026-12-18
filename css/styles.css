@@ -754,6 +754,24 @@ button {
   accent-color: var(--accent);
   cursor: pointer;
 }
+.prop-nudge-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.prop-nudge-row button {
+  padding: 4px 2px;
+  font-size: 10.5px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  text-align: center;
+}
+.prop-nudge-row button:hover {
+  border-color: var(--accent);
+  color: #93c5fd;
+}
 .prop-actions {
   display: flex;
   gap: 6px;
