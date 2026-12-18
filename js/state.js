@@ -203,6 +203,7 @@
         name: def.name,
         x: round3(x),
         z: round3(z),
+        y: 0,
         rot: 0,
         w,
         d,
@@ -262,6 +263,12 @@
       } else {
         fu[axis] = round3(clamped);
       }
+    },
+
+    setFurnitureElevation(fu, yVal) {
+      const num = Number(yVal);
+      const val = Number.isFinite(num) ? num : 0;
+      fu.y = round3(Math.max(-1.0, Math.min(6.0, val)));
     },
 
     duplicateSelected() {

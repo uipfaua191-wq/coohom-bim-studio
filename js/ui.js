@@ -675,6 +675,7 @@
         if (!fu) return;
         const scalePct = BIM.State.getFurnitureScalePct(fu);
         const lockAspect = fu.lockAspect !== false;
+        const elev = Number(fu.y) || 0;
         title.textContent = fu.name;
         body.innerHTML = `
           <div class="prop-scale-box">
@@ -691,6 +692,23 @@
               <input id="prop-fu-lock-aspect" type="checkbox" ${lockAspect ? 'checked' : ''} />
               <span>ล็อกสัดส่วน (Lock Aspect Ratio)</span>
             </label>
+          </div>
+          <div class="prop-scale-box">
+            <div class="prop-scale-head">
+              <span>ระดับขึ้น-ลงจากพื้น (Y)</span>
+              <div class="prop-scale-right">
+                <input id="prop-fu-y" type="number" min="-1" max="6" step="0.05" value="${elev.toFixed(2)}" />
+                <span class="unit">ม.</span>
+                <button id="btn-fu-ground" class="btn-chip" title="วางบนพื้น (0.00 ม.)">วางพื้น</button>
+              </div>
+            </div>
+            <input id="prop-fu-y-range" class="prop-range" type="range" min="0" max="3" step="0.05" value="${Math.min(3, Math.max(0, elev))}" />
+            <div class="prop-nudge-row">
+              <button type="button" data-nudge-y="-0.1" title="ลดลง 10 ซม.">▼ 0.10</button>
+              <button type="button" data-nudge-y="-0.05" title="ลดลง 5 ซม.">▼ 0.05</button>
+              <button type="button" data-nudge-y="0.05" title="ยกขึ้น 5 ซม. (กด ] )">▲ 0.05</button>
+              <button type="button" data-nudge-y="0.1" title="ยกขึ้น 10 ซม.">▲ 0.10</button>
+            </div>
           </div>
           <div class="prop-grid-2">
             <div class="prop-field"><span>กว้าง (ม.)</span><input id="prop-fu-w" type="number" step="0.05" min="0.1" max="20" value="${fu.w.toFixed(2)}" /></div>
@@ -716,6 +734,8 @@
         const hEl = document.getElementById('prop-fu-h');
         const scaleNumEl = document.getElementById('prop-fu-scale-num');
         const scaleRangeEl = document.getElementById('prop-fu-scale-range');
+        const yEl = document.getElementById('prop-fu-y');
+        const yRangeEl = document.getElementById('prop-fu-y-range');
 
         scaleRangeEl.addEventListener('input', e => {
           const pct = Number(e.target.value) || 100;
@@ -739,6 +759,29 @@
         document.getElementById('prop-fu-lock-aspect').addEventListener('change', e => {
           fu.lockAspect = e.target.checked;
           BIM.State.commit('fu_lock');
+        });
+
+        yRangeEl.addEventListener('input', e => {
+          BIM.State.setFurnitureElevation(fu, e.target.value);
+          yEl.value = (fu.y || 0).toFixed(2);
+          BIM.Canvas2D.render();
+          BIM.Viewport3D.rebuild();
+        });
+        yRangeEl.addEventListener('change', () => BIM.State.commit('fu_elev'));
+        yEl.addEventListener('change', e => {
+          BIM.State.setFurnitureElevation(fu, e.target.value);
+          BIM.State.commit('fu_elev');
+        });
+        document.getElementById('btn-fu-ground').addEventListener('click', () => {
+          BIM.State.setFurnitureElevation(fu, 0);
+          BIM.State.commit('fu_elev_ground');
+        });
+        body.querySelectorAll('[data-nudge-y]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const delta = Number(btn.dataset.nudgeY) || 0;
+            BIM.State.setFurnitureElevation(fu, (Number(fu.y) || 0) + delta);
+            BIM.State.commit('fu_elev_nudge');
+          });
         });
 
         wEl.addEventListener('change', e => { BIM.State.resizeFurnitureAxis(fu, 'w', e.target.value); BIM.State.commit('fu_w'); });
@@ -766,7 +809,8 @@
         const el = document.createElement('div');
         const active = BIM.State.selected && BIM.State.selected.type === 'furniture' && BIM.State.selected.id === fu.id;
         el.className = 'outliner-item' + (active ? ' active' : '');
-        el.innerHTML = `<span>🪑 ${escapeHtml(fu.name)}</span><span style="color:var(--text-muted)">${fu.w.toFixed(1)}×${fu.d.toFixed(1)}</span>`;
+        const elevTag = Math.abs(fu.y || 0) > 0.005 ? ` · Y${(fu.y > 0 ? '+' : '') + fu.y.toFixed(2)}` : '';
+        el.innerHTML = `<span>🪑 ${escapeHtml(fu.name)}</span><span style="color:var(--text-muted)">${fu.w.toFixed(1)}×${fu.d.toFixed(1)}${elevTag}</span>`;
         el.addEventListener('click', () => {
           BIM.State.selected = { type: 'furniture', id: fu.id };
           BIM.State.emit('select');
@@ -921,6 +965,15 @@
           if (fu) {
             fu.rot = ((fu.rot || 0) + 90) % 360;
             BIM.State.commit('key_rot');
+          }
+        } else if ((e.key === '[' || e.key === ']' || e.key === 'PageUp' || e.key === 'PageDown' || (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))) && BIM.State.selected && BIM.State.selected.type === 'furniture') {
+          const fu = BIM.State.getFloor().furniture.find(f => f.id === BIM.State.selected.id);
+          if (fu) {
+            e.preventDefault();
+            const isUp = e.key === ']' || e.key === 'PageUp' || e.key === 'ArrowUp';
+            const step = e.shiftKey ? 0.2 : 0.05;
+            BIM.State.setFurnitureElevation(fu, (Number(fu.y) || 0) + (isUp ? step : -step));
+            BIM.State.commit('key_elev');
           }
         } else if (e.key === '1') this.setViewMode('2d');
         else if (e.key === '2') this.setViewMode('split');

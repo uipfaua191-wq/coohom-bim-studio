@@ -955,6 +955,8 @@
 
       if (isSelected && this.dragMode === 'resize_furniture' && this.dragTarget === fu) {
         drawBadge(ctx, sp.x, sp.y + pd / 2 + 24, `${fu.w.toFixed(2)} × ${fu.d.toFixed(2)} × ${fu.h.toFixed(2)} ม.`, '#1e40af');
+      } else if (isSelected && Math.abs(fu.y || 0) > 0.005) {
+        drawBadge(ctx, sp.x, sp.y + pd / 2 + 24, `ระดับ Y: ${fu.y > 0 ? '+' : ''}${fu.y.toFixed(2)} ม.`, '#0369a1');
       }
     }
   };

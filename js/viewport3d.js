@@ -113,6 +113,9 @@
       this.mouseNDC = new THREE.Vector2();
       this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
       this.dragOffset = new THREE.Vector3();
+      this.gizmoMeshes = [];
+      this.dragMode3D = null;
+      this.activeBaseElevation = 0;
       this.clock = new THREE.Clock();
 
       this.bindEvents();
@@ -161,6 +164,26 @@
         this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         this.raycaster.setFromCamera(this.mouseNDC, this.camera);
 
+        const hitsGizmo = this.gizmoMeshes && this.gizmoMeshes.length
+          ? this.raycaster.intersectObjects(this.gizmoMeshes, true)
+          : [];
+        if (hitsGizmo.length > 0) {
+          let gObj = hitsGizmo[0].object;
+          while (gObj && !gObj.userData.bimType) gObj = gObj.parent;
+          if (gObj && gObj.userData.bimType === 'elevate_gizmo') {
+            const fu = BIM.State.getFloor().furniture.find(f => f.id === gObj.userData.bimId);
+            if (fu) {
+              this.draggingItem = fu;
+              this.dragMode3D = 'y';
+              this.dragStartYClient = e.clientY;
+              this.dragStartElev = Number(fu.y) || 0;
+              this.controls.enabled = false;
+              dom.style.cursor = 'ns-resize';
+              return;
+            }
+          }
+        }
+
         const hits = this.raycaster.intersectObjects(this.selectableMeshes, true);
         if (hits.length > 0) {
           let obj = hits[0].object;
@@ -173,9 +196,18 @@
               if (fu) {
                 this.draggingItem = fu;
                 this.controls.enabled = false;
-                const hitPt = new THREE.Vector3();
-                this.raycaster.ray.intersectPlane(this.dragPlane, hitPt);
-                this.dragOffset.set(fu.x - hitPt.x, 0, fu.z - hitPt.z);
+                if (e.shiftKey) {
+                  this.dragMode3D = 'y';
+                  this.dragStartYClient = e.clientY;
+                  this.dragStartElev = Number(fu.y) || 0;
+                  dom.style.cursor = 'ns-resize';
+                } else {
+                  this.dragMode3D = 'xz';
+                  this.dragPlane.constant = -((this.activeBaseElevation || 0) + (Number(fu.y) || 0));
+                  const hitPt = new THREE.Vector3();
+                  this.raycaster.ray.intersectPlane(this.dragPlane, hitPt);
+                  this.dragOffset.set(fu.x - hitPt.x, 0, fu.z - hitPt.z);
+                }
               }
             }
           }
@@ -192,7 +224,37 @@
           this.applyWalkCameraOrientation();
           return;
         }
-        if (!this.draggingItem) return;
+        if (!this.draggingItem) {
+          if (BIM.State.viewMode !== 'walk' && this.gizmoMeshes && this.gizmoMeshes.length) {
+            const rect = dom.getBoundingClientRect();
+            if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+              this.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+              this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+              this.raycaster.setFromCamera(this.mouseNDC, this.camera);
+              const gHits = this.raycaster.intersectObjects(this.gizmoMeshes, true);
+              dom.style.cursor = gHits.length > 0 ? 'ns-resize' : '';
+            }
+          }
+          return;
+        }
+        if (this.dragMode3D === 'y') {
+          const itemPos = new THREE.Vector3(
+            this.draggingItem.x,
+            (this.activeBaseElevation || 0) + (Number(this.draggingItem.y) || 0),
+            this.draggingItem.z
+          );
+          const camDist = this.camera.position.distanceTo(itemPos);
+          const dyPx = this.dragStartYClient - e.clientY;
+          let ny = this.dragStartElev + dyPx * Math.max(0.002, camDist * 0.0018);
+          if (BIM.State.snapEnabled) {
+            ny = Math.round(ny * 20) / 20;
+          }
+          BIM.State.setFurnitureElevation(this.draggingItem, ny);
+          const elevVal = Number(this.draggingItem.y) || 0;
+          this.setLoaderStatus(`↕️ ระดับความสูง (Y): ${elevVal >= 0 ? '+' : ''}${elevVal.toFixed(2)} ม.`, 'info');
+          BIM.State.emit('live_transform');
+          return;
+        }
         const rect = dom.getBoundingClientRect();
         this.mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         this.mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -214,9 +276,13 @@
       window.addEventListener('mouseup', () => {
         this.isWalkLooking = false;
         if (this.draggingItem) {
+          const wasElevating = this.dragMode3D === 'y';
           this.draggingItem = null;
+          this.dragMode3D = null;
           this.controls.enabled = true;
-          BIM.State.commit('3d_drag');
+          dom.style.cursor = '';
+          if (wasElevating) this.setLoaderStatus('');
+          BIM.State.commit(wasElevating ? '3d_elevate' : '3d_drag');
         }
       });
 
@@ -397,10 +463,12 @@
         this.worldGroup.remove(this.worldGroup.children[0]);
       }
       this.selectableMeshes = [];
+      this.gizmoMeshes = [];
 
       let baseElevation = 0;
       BIM.State.project.floors.forEach(floor => {
         const isActive = floor.id === BIM.State.activeFloorId;
+        if (isActive) this.activeBaseElevation = baseElevation;
         const floorGroup = new THREE.Group();
         floorGroup.position.y = baseElevation;
 
@@ -688,8 +756,9 @@
       floor.furniture.forEach(fu => {
         const def = BIM.FURNITURE_CATALOG.find(c => c.id === fu.catalogId) || { model: 'box' };
         const isExternal = !!(fu.phId || fu.modelUrl);
+        const elev = Number(fu.y) || 0;
         const mesh = isExternal ? new THREE.Group() : this.createFurnitureModel(def.model, fu);
-        mesh.position.set(fu.x, 0, fu.z);
+        mesh.position.set(fu.x, elev, fu.z);
         mesh.rotation.y = -(fu.rot || 0) * Math.PI / 180;
 
         if (isActive) {
@@ -704,18 +773,25 @@
           this.attachExternalModel(mesh, fu);
         }
 
-        // Soft floor contact shadow (skip for flat rugs & wall art)
+        // Soft floor contact shadow (always at floor level in group, fades gently as object rises)
         if (def.model !== 'rug' && def.model !== 'rug_round' && def.model !== 'wall_art') {
           const shadowPlane = new THREE.Mesh(
             new THREE.PlaneGeometry(fu.w * 1.28, fu.d * 1.28),
-            new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.72 })
+            new THREE.MeshBasicMaterial({
+              map: shadowTex,
+              transparent: true,
+              depthWrite: false,
+              opacity: Math.max(0.16, 0.72 - Math.abs(elev) * 0.22)
+            })
           );
+          shadowPlane.rotation.order = 'YXZ';
+          shadowPlane.rotation.y = -(fu.rot || 0) * Math.PI / 180;
           shadowPlane.rotation.x = -Math.PI / 2;
-          shadowPlane.position.y = 0.003;
+          shadowPlane.position.set(fu.x, 0.003, fu.z);
           shadowPlane.userData.origW = fu.w;
           shadowPlane.userData.origD = fu.d;
           mesh.userData.shadowPlane = shadowPlane;
-          mesh.add(shadowPlane);
+          group.add(shadowPlane);
         }
 
         const isSelected = isActive && BIM.State.selected && BIM.State.selected.type === 'furniture' && BIM.State.selected.id === fu.id;
@@ -723,8 +799,44 @@
           const box = new THREE.BoxHelper(mesh, 0x2d7aff);
           mesh.userData.selectionBox = box;
           group.add(box);
+
+          const gizmo = this.createElevationGizmo(fu);
+          gizmo.position.set(fu.x, elev, fu.z);
+          this.gizmoMeshes.push(gizmo);
+          group.add(gizmo);
         }
       });
+    },
+
+    createElevationGizmo(fu) {
+      const g = new THREE.Group();
+      g.userData = { bimType: 'elevate_gizmo', bimId: fu.id };
+      const topY = Math.max(0.25, fu.h || 0.8);
+      const arrowMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, depthTest: false, transparent: true, opacity: 0.95 });
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.95 });
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 10), arrowMat);
+      stem.position.y = topY + 0.24;
+      stem.renderOrder = 999;
+
+      const coneUp = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.13, 14), arrowMat);
+      coneUp.position.y = topY + 0.46;
+      coneUp.renderOrder = 999;
+
+      const coneDown = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 14), ringMat);
+      coneDown.rotation.x = Math.PI;
+      coneDown.position.y = topY + 0.08;
+      coneDown.renderOrder = 999;
+
+      // Invisible wider hit cylinder for effortless mouse grabbing
+      const hitMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.52, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.y = topY + 0.27;
+
+      g.add(stem, coneUp, coneDown, hitMesh);
+      return g;
     },
 
     setLoaderStatus(text, level) {
