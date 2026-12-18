@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coohom-Style BIM Cloud Studio — ออกแบบแปลนบ้าน &amp; ตกแต่งภายใน 2D/3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+  <div id="app" class="studio-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-projects" class="btn-icon-text" title="รายการโปรเจกต์ / เทมเพลต">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>โปรเจกต์</span>
+        </button>
+        <div class="brand-badge">
+          <span class="brand-dot"></span>
+          <span>BIM Cloud</span>
+        </div>
+        <div class="divider-v"></div>
+        <input id="project-name" class="project-name-input" type="text" value="Rectangle Room 2" aria-label="ชื่อโปรเจกต์" />
+        <div class="history-group">
+          <button id="btn-undo" class="btn-icon" title="ย้อนกลับ (Ctrl+Z)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          </button>
+          <button id="btn-redo" class="btn-icon" title="ทำซ้ำ (Ctrl+Y)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="view-switcher" role="group" aria-label="สลับมุมมอง">
+          <button class="view-btn" data-view="2d" title="แปลน 2D (ปุ่ม 1)">2D แปลน</button>
+          <button class="view-btn active" data-view="split" title="2D + 3D พร้อมกัน (ปุ่ม 2)">2D + 3D</button>
+          <button class="view-btn" data-view="3d" title="มุมมอง 3D เต็มจอ (ปุ่ม 3)">3D มุมมอง</button>
+          <button class="view-btn" data-view="walk" title="เดินชมระดับสายตา (ปุ่ม 4)">เดินชม</button>
+        </div>
+
+        <div class="tool-pill-group">
+          <button id="tool-select" class="tool-pill active" data-tool="select" title="เลือก / ย้าย (V)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+            <span>เลือก</span>
+          </button>
+          <button id="tool-wall" class="tool-pill" data-tool="wall" title="วาดผนัง (W)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M4 14h16M4 8h16M9 8v6M15 14v6M9 2v6"/></svg>
+            <span>วาดผนัง</span>
+          </button>
+          <button id="tool-measure" class="tool-pill" data-tool="measure" title="วัดระยะ (M)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 8.7l-5.9-5.9a1 1 0 0 0-1.4 0L2.8 14a1 1 0 0 0 0 1.4l5.9 5.9a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4z"/><path d="M12 7l2 2M9 10l2 2M6 13l2 2"/></svg>
+            <span>วัดระยะ</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-boq" class="btn-secondary" title="ถอดปริมาณวัสดุและประเมินราคา (BOQ)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+          <span>BOQ / วัสดุ</span>
+        </button>
+        <button id="btn-render" class="btn-secondary" title="เรนเดอร์ภาพ 3D">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>เรนเดอร์</span>
+        </button>
+        <div class="dropdown-wrap">
+          <button id="btn-export-menu" class="btn-secondary">ส่งออก ▾</button>
+          <div id="export-dropdown" class="dropdown-menu hidden">
+            <button id="btn-export-json">บันทึกไฟล์แปลน (.json)</button>
+            <button id="btn-import-json">เปิดไฟล์แปลน (.json)</button>
+            <button id="btn-export-png">ดาวน์โหลดภาพ 3D (.png)</button>
+          </div>
+          <input id="import-file-input" type="file" accept=".json" class="hidden" />
+        </div>
+        <button id="btn-save" class="btn-primary">บันทึก</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT ICON RAIL -->
+      <nav class="left-rail" aria-label="หมวดหมู่เครื่องมือ">
+        <button class="rail-item active" data-tab="structure">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h10v9M13 3v5"/></svg>
+          <span>โครงสร้าง</span>
+        </button>
+        <button class="rail-item" data-tab="furniture">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5"/><path d="M2 12a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5z"/><path d="M6 18v2M18 18v2"/></svg>
+          <span>เฟอร์นิเจอร์</span>
+        </button>
+        <button class="rail-item" data-tab="online3d">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>คลัง 3D</span>
+        </button>
+        <button class="rail-item" data-tab="materials">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          <span>วัสดุ/สี</span>
+        </button>
+        <button class="rail-item" data-tab="lighting">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <span>แสง/วิว</span>
+        </button>
+        <button class="rail-item" data-tab="templates">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>เทมเพลต</span>
+        </button>
+      </nav>
+
+      <!-- LEFT CATALOG DRAWER -->
+      <aside id="left-drawer" class="left-drawer">
+        <div class="drawer-header">
+          <h2 id="drawer-title">โครงสร้าง &amp; ประตู/หน้าต่าง</h2>
+          <button id="btn-toggle-drawer" class="btn-icon-sm" title="ซ่อน/แสดงแถบซ้าย">✕</button>
+        </div>
+        <div class="drawer-search-wrap">
+          <input id="catalog-search" type="search" placeholder="ค้นหาโมเดล, ประตู, วัสดุ..." />
+        </div>
+        <div id="drawer-subfilters" class="drawer-subfilters"></div>
+        <div id="drawer-content" class="drawer-content"></div>
+      </aside>
+
+      <!-- CENTER VIEWPORT (2D + 3D) -->
+      <main id="viewport-area" class="viewport-area mode-split">
+        <section id="pane-2d" class="viewport-pane">
+          <div class="pane-badge">
+            <span>2D แปลนพื้น</span>
+            <span id="badge-2d-hint" class="pane-hint">ลากเพื่อจัดวาง • เลื่อนเมาส์เพื่อซูม</span>
+          </div>
+          <canvas id="canvas-2d"></canvas>
+          <div id="hud-2d-tool" class="hud-banner hidden"></div>
+        </section>
+
+        <div id="split-resizer" class="split-resizer" title="ลากเพื่อปรับสัดส่วน 2D / 3D"></div>
+
+        <section id="pane-3d" class="viewport-pane">
+          <div class="pane-badge">
+            <span>3D เรียลไทม์</span>
+            <span id="badge-3d-hint" class="pane-hint">คลิกขวา/ซ้ายลากเพื่อหมุนมุมมอง</span>
+          </div>
+          <div id="canvas-3d-container" class="canvas-3d-container"></div>
+          <div class="hud-3d-controls">
+            <div class="hud-pill-group" role="group" aria-label="แสงบรรยากาศ">
+              <button class="hud-btn hud-light-btn active" data-light="daylight" title="แสงกลางวัน">☀️</button>
+              <button class="hud-btn hud-light-btn" data-light="sunset" title="แสงเย็นอบอุ่น">🌅</button>
+              <button class="hud-btn hud-light-btn" data-light="night" title="แสงกลางคืน">🌙</button>
+            </div>
+            <button id="btn-cam-reset" class="hud-btn" title="รีเซ็ตมุมกล้อง">มุมเริ่มต้น</button>
+            <button id="btn-cam-top" class="hud-btn" title="มุมมอง Bird's Eye">Bird's Eye</button>
+            <button id="btn-toggle-ceiling" class="hud-btn" title="แสดง/ซ่อนฝ้าเพดาน">ฝ้าเพดาน</button>
+          </div>
+          <div id="walk-overlay" class="walk-overlay hidden">
+            <strong>โหมดเดินชม (Walkthrough)</strong> — ใช้ปุ่ม <code>W A S D</code> หรือลูกศรเพื่อเดิน, ลากเมาส์เพื่อหันซ้ายขวา
+          </div>
+        </section>
+      </main>
+
+      <!-- RIGHT INSPECTOR PANEL -->
+      <aside class="right-inspector">
+        <!-- Floor / Layer Manager -->
+        <section class="inspector-section">
+          <div class="section-header">
+            <span>ชั้นอาคาร &amp; โครงการ</span>
+            <button id="btn-add-floor" class="btn-chip">+ เพิ่มชั้น</button>
+          </div>
+          <div id="floor-list" class="floor-list"></div>
+          <div class="global-wall-settings">
+            <label>
+              <span>ความสูงผนัง (มม.)</span>
+              <input id="input-floor-height" type="number" min="2000" max="6000" step="100" value="2800" />
+            </label>
+            <label>
+              <span>ความหนาผนัง (มม.)</span>
+              <input id="input-wall-thick" type="number" min="80" max="400" step="10" value="150" />
+            </label>
+          </div>
+        </section>
+
+        <!-- Contextual Properties -->
+        <section class="inspector-section inspector-props">
+          <div class="section-header">
+            <span id="prop-title">คุณสมบัติห้อง / วัตถุ</span>
+          </div>
+          <div id="inspector-body" class="inspector-body"></div>
+        </section>
+
+        <!-- Outliner -->
+        <section class="inspector-section inspector-outliner">
+          <div class="section-header">
+            <span>รายการในฉาก (<span id="outliner-count">0</span>)</span>
+          </div>
+          <div id="outliner-list" class="outliner-list"></div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- BOTTOM STATUS BAR -->
+    <footer class="statusbar">
+      <div class="status-left">
+        <span id="status-coords">X: 0.00 ม. | Y: 0.00 ม.</span>
+        <span class="sep">•</span>
+        <span id="status-area">พื้นที่รวม: 0.00 ตร.ม.</span>
+        <span class="sep">•</span>
+        <span id="status-walls">ผนัง: 0 เส้น</span>
+      </div>
+      <div class="status-right">
+        <label class="toggle-chip">
+          <input id="chk-snap" type="checkbox" checked />
+          <span>Snap กริด (10 ซม.)</span>
+        </label>
+        <label class="toggle-chip">
+          <input id="chk-grid" type="checkbox" checked />
+          <span>แสดงเส้นกริด</span>
+        </label>
+        <label class="toggle-chip">
+          <input id="chk-dims" type="checkbox" checked />
+          <span>แสดงตัวเลขขนาด</span>
+        </label>
+        <div class="zoom-group">
+          <button id="btn-zoom-out" class="btn-icon-xs" title="ซูมออก">-</button>
+          <span id="status-zoom">100%</span>
+          <button id="btn-zoom-in" class="btn-icon-xs" title="ซูมเข้า">+</button>
+          <button id="btn-zoom-fit" class="btn-chip" title="พอดีหน้าจอ">Fit</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL: PROJECT LIST / TEMPLATES -->
+  <div id="modal-projects" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>โปรเจกต์ &amp; เทมเพลตแปลนบ้าน</h3>
+        <button class="modal-close" data-close="modal-projects">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="project-cards-grid" class="template-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BOQ / QUANTITY SURVEY -->
+  <div id="modal-boq" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>สรุปปริมาณวัสดุและประมาณราคาเบื้องต้น (BIM BOQ)</h3>
+        <button class="modal-close" data-close="modal-boq">✕</button>
+      </div>
+      <div id="boq-content" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="btn-copy-boq" class="btn-secondary">คัดลอกตาราง</button>
+        <button class="btn-primary" data-close="modal-boq">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RENDER SNAPSHOT -->
+  <div id="modal-render" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>ตัวอย่างภาพเรนเดอร์ 3D (Studio Snapshot)</h3>
+        <button class="modal-close" data-close="modal-render">✕</button>
+      </div>
+      <div class="modal-body render-preview-body">
+        <img id="render-preview-img" alt="3D Render Preview" />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-download-render" class="btn-primary">ดาวน์โหลดภาพ PNG</button>
+        <button class="btn-secondary" data-close="modal-render">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/catalog.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/canvas2d.js"></script>
+  <script src="js/viewport3d.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
