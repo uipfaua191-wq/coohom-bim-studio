@@ -66,6 +66,10 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
           <span>BOQ / วัสดุ</span>
         </button>
+        <button id="btn-help" class="btn-secondary" title="คู่มือการใช้งานและคีย์ลัด">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>คู่มือ</span>
+        </button>
         <button id="btn-render" class="btn-secondary" title="เรนเดอร์ภาพ 3D">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
           <span>เรนเดอร์</span>
@@ -273,6 +277,84 @@
       <div class="modal-footer">
         <button id="btn-download-render" class="btn-primary">ดาวน์โหลดภาพ PNG</button>
         <button class="btn-secondary" data-close="modal-render">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: USER GUIDE / HELP -->
+  <div id="modal-help" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>คู่มือการใช้งาน Coohom-Style BIM Cloud Studio</h3>
+        <button class="modal-close" data-close="modal-help">✕</button>
+      </div>
+      <div class="modal-body help-modal-body">
+        <div class="help-grid">
+          <div class="help-card">
+            <h4>🧱 1. วาดแปลนห้อง &amp; ประตู/หน้าต่าง</h4>
+            <ul>
+              <li>เลือกแท็บ <b>โครงสร้าง</b> ด้านซ้าย แล้วกด <b>วาดผนังอิสระ</b> หรือ <b>สร้างห้อง 5×4 ม.</b></li>
+              <li>คลิกลากจุดปลายผนังบนแปลน 2D เพื่อยืด/หด หรือแก้ความยาว ความหนา ความสูง และสีที่แผงขวา</li>
+              <li>คลิกหรือลาก <b>ประตู / หน้าต่าง</b> ไปวางบนเส้นผนัง ปรับขนาด ระยะ Sill และกด <b>กลับด้านบานเปิด</b> ได้</li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h4>🪑 2. วาง ย้าย และหมุนโมเดล</h4>
+            <ul>
+              <li>เลือกโมเดลจากแท็บ <b>เฟอร์นิเจอร์</b>, <b>คลัง 3D</b> (ออนไลน์) หรือกด <b>นำเข้าไฟล์ .GLB / .GLTF จากเครื่อง</b></li>
+              <li>คลิกหรือลากโมเดลมาวางบนแปลน 2D และสามารถลากย้ายตำแหน่งได้ทั้งในมุมมอง 2D และ 3D</li>
+              <li>หมุนทิศทางโดยลาก <b>จุดวงกลมสีน้ำเงิน</b> บนแปลน 2D หรือกดปุ่ม <code>R</code> / <b>หมุน 90°</b></li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h4>📐 3. ปรับขนาดโมเดล (Scale &amp; Resize)</h4>
+            <ul>
+              <li><b>บนแปลน 2D:</b> คลิกเลือกโมเดล แล้วลากจุดจับสี่เหลี่ยม <b>8 จุด</b> (มุม/ขอบ) เพื่อย่อ-ขยาย (กด <code>Shift</code> ค้างเพื่อคงสัดส่วน)</li>
+              <li><b>ที่แผงขวา:</b> เลื่อนสไลเดอร์ <b>ปรับขนาดโมเดล (%)</b> (<code>20%–300%</code>), พิมพ์ <code>%</code>, หรือกด <b>100%</b> เพื่อรีเซ็ต</li>
+              <li>ติ๊ก/ปลดติ๊ก <b>ล็อกสัดส่วน (Lock Aspect Ratio)</b> เพื่อเลือกปรับ <b>กว้าง / ลึก / สูง</b> พร้อมกันหรือแยกแกน</li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h4>↕️ 4. ขยับขึ้น-ลง (ระดับความสูงแกน Y)</h4>
+            <ul>
+              <li><b>ในฉาก 3D:</b> คลิกเลือกโมเดล แล้วลาก <b>ลูกศรชี้ขึ้น-ลงสีฟ้า</b> เหนือโมเดล (หรือกด <code>Shift + ลาก</code> บนโมเดล)</li>
+              <li><b>ที่แผงขวา:</b> ใช้สไลเดอร์ <b>ระดับขึ้น-ลงจากพื้น (Y)</b>, ปุ่ม <code>▼ 0.10</code> <code>▼ 0.05</code> <code>▲ 0.05</code> <code>▲ 0.10</code> หรือกด <b>วางพื้น</b> เพื่อกลับ <code>0.00 ม.</code></li>
+              <li>ใช้คีย์ลัด <code>[</code> / <code>]</code> หรือ <code>PageDown</code> / <code>PageUp</code> เพื่อขยับขึ้น-ลงทีละ <code>0.05 ม.</code></li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h4>🎥 5. มุมมอง แสง วัสดุ และเดินชม</h4>
+            <ul>
+              <li>สลับมุมมองด้านบน: <b>2D แปลน</b>, <b>2D + 3D</b>, <b>3D มุมมอง</b>, และ <b>เดินชม</b> (กด <code>1–4</code>)</li>
+              <li>ปรับแสงบรรยากาศ <b>☀️ กลางวัน / 🌅 เย็น / 🌙 กลางคืน</b>, เปิด/ปิด <b>ฝ้าเพดาน</b> และรีเซ็ตมุมกล้องได้จากแถบลอยในฉาก 3D</li>
+              <li>เปลี่ยนลายพื้นและสีผนังได้ที่แท็บ <b>วัสดุ/สี</b> หรือโหลดแปลนตัวอย่างที่ <b>เทมเพลต</b></li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h4>📋 6. BOQ, เรนเดอร์ และบันทึกไฟล์</h4>
+            <ul>
+              <li>กด <b>BOQ / วัสดุ</b> เพื่อสรุปพื้นที่ ปริมาณวัสดุ และประมาณการราคาทั้งหมด</li>
+              <li>กด <b>เรนเดอร์</b> เพื่อพรีวิวและดาวน์โหลดภาพ 3D เป็นไฟล์ <code>.png</code></li>
+              <li>กด <b>บันทึก</b> เพื่อเก็บงานในเบราว์เซอร์ หรือกด <b>ส่งออก ▾</b> เพื่อบันทึก/เปิดไฟล์แปลน <code>.json</code></li>
+            </ul>
+          </div>
+        </div>
+        <div class="help-shortcuts">
+          <h4>⌨️ คีย์ลัดทั้งหมด</h4>
+          <div class="shortcut-grid">
+            <div><code>1</code> <code>2</code> <code>3</code> <code>4</code> <span>สลับมุมมอง 2D / Split / 3D / เดินชม</span></div>
+            <div><code>R</code> <span>หมุนโมเดลที่เลือก 90°</span></div>
+            <div><code>[</code> / <code>]</code> หรือ <code>PgDn</code> / <code>PgUp</code> <span>ลด/เพิ่มความสูงแกน Y ทีละ 0.05 ม. (+Shift = 0.20 ม.)</span></div>
+            <div><code>W</code> <code>A</code> <code>S</code> <code>D</code> / ลูกศร <span>เดินสำรวจในโหมดเดินชม</span></div>
+            <div><code>Ctrl+Z</code> / <code>Ctrl+Y</code> <span>ย้อนกลับ (Undo) / ทำซ้ำ (Redo)</span></div>
+            <div><code>Del</code> / <code>Backspace</code> <span>ลบวัตถุที่เลือก</span></div>
+            <div><code>Esc</code> <span>ยกเลิกเครื่องมือหรือยกเลิกการเลือก</span></div>
+            <div><code>Alt+↑</code> / <code>Alt+↓</code> <span>ขยับโมเดลขึ้น-ลงทีละ 0.05 ม.</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" data-close="modal-help">เข้าใจแล้ว / ปิด</button>
       </div>
     </div>
   </div>
