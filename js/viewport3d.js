@@ -151,10 +151,21 @@
     bindEvents() {
       const dom = this.renderer.domElement;
 
+      const resetInputState = () => {
+        this.isWalkLooking = false;
+        this.walkKeys = {};
+      };
+
+      dom.addEventListener('contextmenu', e => {
+        e.preventDefault();
+      });
+
       dom.addEventListener('mousedown', e => {
         if (BIM.State.viewMode === 'walk') {
-          this.isWalkLooking = true;
-          this.lastMouse = { x: e.clientX, y: e.clientY };
+          if (e.button === 0 || e.button === 2) {
+            this.isWalkLooking = true;
+            this.lastMouse = { x: e.clientX, y: e.clientY };
+          }
           return;
         }
         if (e.button !== 0) return;
@@ -216,6 +227,10 @@
 
       window.addEventListener('mousemove', e => {
         if (BIM.State.viewMode === 'walk' && this.isWalkLooking) {
+          if (e.buttons === 0) {
+            this.isWalkLooking = false;
+            return;
+          }
           const dx = e.clientX - this.lastMouse.x;
           const dy = e.clientY - this.lastMouse.y;
           this.lastMouse = { x: e.clientX, y: e.clientY };
@@ -286,11 +301,22 @@
         }
       });
 
-      window.addEventListener('keydown', e => { this.walkKeys[e.code] = true; });
+      window.addEventListener('keydown', e => {
+        if (BIM.State.viewMode !== 'walk') return;
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) return;
+        this.walkKeys[e.code] = true;
+      });
       window.addEventListener('keyup', e => { this.walkKeys[e.code] = false; });
+      window.addEventListener('blur', resetInputState);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) resetInputState();
+      });
     },
 
     enterWalkthrough() {
+      this.isWalkLooking = false;
+      this.walkKeys = {};
       const bounds = BIM.State.computeFloorBoundsAndArea();
       const cx = (bounds.minX + bounds.maxX) / 2;
       const cz = (bounds.minY + bounds.maxY) / 2;
@@ -302,6 +328,8 @@
     },
 
     exitWalkthrough() {
+      this.isWalkLooking = false;
+      this.walkKeys = {};
       this.controls.enabled = true;
       this.setPresetCamera('default');
     },
