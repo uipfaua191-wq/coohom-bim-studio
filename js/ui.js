@@ -150,6 +150,7 @@
 
       document.getElementById('btn-projects').addEventListener('click', () => this.openProjectsModal());
       document.getElementById('btn-boq').addEventListener('click', () => this.openBOQModal());
+      document.getElementById('btn-help').addEventListener('click', () => this.openHelpModal());
       document.getElementById('btn-render').addEventListener('click', () => this.openRenderModal());
 
       // Export dropdown
@@ -222,8 +223,13 @@
         btn.addEventListener('click', () => {
           document.querySelectorAll('.rail-item').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          this.activeTab = btn.dataset.tab;
-          this.activeSubfilter = 'ทั้งหมด';
+          if (btn.dataset.tab === 'online3d') {
+            this.activeTab = 'furniture';
+            this.activeSubfilter = '🌐 คลัง 3D ออนไลน์';
+          } else {
+            this.activeTab = btn.dataset.tab;
+            this.activeSubfilter = 'ทั้งหมด';
+          }
           document.getElementById('left-drawer').classList.remove('collapsed');
           this.renderDrawer();
           setTimeout(() => { BIM.Canvas2D.resize(); BIM.Viewport3D.resize(); }, 20);
@@ -869,6 +875,12 @@
         });
       });
 
+      document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', e => {
+          if (e.target === backdrop) backdrop.classList.add('hidden');
+        });
+      });
+
       document.getElementById('btn-copy-boq').addEventListener('click', () => {
         const boq = BIM.State.computeBOQ();
         const lines = boq.items.map(i => `${i.group}\t${i.name}\t${i.qty}\t${i.total.toLocaleString()} บาท`);
@@ -934,6 +946,10 @@
       document.getElementById('modal-boq').classList.remove('hidden');
     },
 
+    openHelpModal() {
+      document.getElementById('modal-help').classList.remove('hidden');
+    },
+
     openRenderModal() {
       const dataUrl = BIM.Viewport3D.captureSnapshot();
       if (!dataUrl) {
@@ -957,6 +973,11 @@
         } else if (e.key === 'Delete' || e.key === 'Backspace') {
           BIM.State.deleteSelected();
         } else if (e.key === 'Escape') {
+          const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+          if (openModal) {
+            openModal.classList.add('hidden');
+            return;
+          }
           this.setTool('select');
           BIM.State.selected = null;
           BIM.State.emit('esc');
