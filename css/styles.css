@@ -955,6 +955,75 @@ button {
   border: 1px solid var(--border);
 }
 
+/* HELP MODAL */
+.help-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .help-grid, .shortcut-grid { grid-template-columns: 1fr; }
+}
+.help-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.help-card h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #93c5fd;
+}
+.help-card ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.help-card b { color: var(--text-primary); }
+.help-card code, .shortcut-grid code {
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  color: #e2e8f0;
+}
+.help-shortcuts {
+  background: var(--bg-dark);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.help-shortcuts h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+.shortcut-grid > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 /* TOAST */
 .toast-container {
   position: fixed;
